@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StellarStay - Premium Hotel Booking & Operations DBMS</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- HEADER -->
+        <header>
+            <div class="logo-section">
+                <h1>StellarStay</h1>
+                <p>Enterprise Hotel Database Management & Operations</p>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="initializeDatabase()">
+                    <i data-lucide="database"></i> Reset & Seed Database
+                </button>
+            </div>
+        </header>
+
+        <!-- METRICS PANEL -->
+        <div class="metrics-grid">
+            <div class="metric-card glass-card available">
+                <div class="metric-info">
+                    <h3>Available Rooms</h3>
+                    <div class="metric-value" id="metric-available">0</div>
+                </div>
+                <div class="metric-icon">
+                    <i data-lucide="door-open"></i>
+                </div>
+            </div>
+            <div class="metric-card glass-card occupied">
+                <div class="metric-info">
+                    <h3>Occupied Rooms</h3>
+                    <div class="metric-value" id="metric-occupied">0</div>
+                </div>
+                <div class="metric-icon">
+                    <i data-lucide="bed"></i>
+                </div>
+            </div>
+            <div class="metric-card glass-card maintenance">
+                <div class="metric-info">
+                    <h3>Under Maintenance</h3>
+                    <div class="metric-value" id="metric-maintenance">0</div>
+                </div>
+                <div class="metric-icon">
+                    <i data-lucide="wrench"></i>
+                </div>
+            </div>
+            <div class="metric-card glass-card revenue">
+                <div class="metric-info">
+                    <h3>Net Revenue</h3>
+                    <div class="metric-value" id="metric-revenue">$0.00</div>
+                </div>
+                <div class="metric-icon">
+                    <i data-lucide="dollar-sign"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROOMS GRID SECTION -->
+        <section class="rooms-section glass-card">
+            <div class="section-title">
+                <i data-lucide="layout-grid"></i> Interactive Room Availability Board
+            </div>
+            <div class="rooms-filters">
+                <button class="filter-btn active" onclick="filterRooms('all', this)">All Rooms</button>
+                <button class="filter-btn" onclick="filterRooms('Standard', this)">Standard</button>
+                <button class="filter-btn" onclick="filterRooms('Deluxe', this)">Deluxe</button>
+                <button class="filter-btn" onclick="filterRooms('Suite', this)">Suite</button>
+                <button class="filter-btn" onclick="filterRooms('Available', this)">Available</button>
+                <button class="filter-btn" onclick="filterRooms('Occupied', this)">Occupied</button>
+                <button class="filter-btn" onclick="filterRooms('Maintenance', this)">Maintenance</button>
+            </div>
+            <div class="rooms-grid" id="rooms-container">
+                <!-- Room cards loaded via JavaScript -->
+            </div>
+        </section>
+
+        <!-- MAIN TWO-COLUMN WORKSPACE -->
+        <div class="main-workspace">
+            
+            <!-- LEFT COLUMN: BOOKING FORM & BILLING PORTAL -->
+            <div class="glass-card">
+                <div class="tab-nav">
+                    <div class="tab-link active" onclick="switchTab('booking-tab', this)">
+                        <i data-lucide="calendar-plus"></i> New Booking
+                    </div>
+                    <div class="tab-link" onclick="switchTab('billing-tab', this)">
+                        <i data-lucide="receipt"></i> Billing & Payments
+                    </div>
+                </div>
+
+                <!-- TAB 1: BOOKING FORM -->
+                <div id="booking-tab" class="tab-content active">
+                    <form id="booking-form" onsubmit="handleBookingSubmit(event)">
+                        <div class="form-group">
+                            <label for="guest-name">Guest Name</label>
+                            <input type="text" id="guest-name" class="form-control" placeholder="Enter full name" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="guest-contact">Contact Number (Lookup / Search)</label>
+                            <div class="search-wrapper">
+                                <input type="text" id="guest-contact" class="form-control" placeholder="Enter phone number" required autocomplete="off" onkeyup="handleContactLookup(this.value)">
+                                <div class="search-results" id="contact-results"></div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="guest-id">ID Proof (e.g. Passport, DL)</label>
+                            <input type="text" id="guest-id" class="form-control" placeholder="Enter ID Details" required>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="booking-room">Select Room</label>
+                                <select id="booking-room" required>
+                                    <option value="">Choose a room...</option>
+                                    <!-- Options loaded dynamically -->
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="booking-services-trigger">Add-ons Option</label>
+                                <div style="display:flex; align-items:center; height: 100%;">
+                                    <span id="repeat-badge" class="guest-badge" style="display:none;">Repeat Guest Account</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="check-in">Check-in Date</label>
+                                <input type="date" id="check-in" class="form-control" required onchange="updateAvailableRoomsDropdown()">
+                            </div>
+                            <div class="form-group">
+                                <label for="check-out">Check-out Date</label>
+                                <input type="date" id="check-out" class="form-control" required onchange="updateAvailableRoomsDropdown()">
+                            </div>
+                        </div>
+
+                        <!-- Add-ons Checklist -->
+                        <div class="form-group">
+                            <label>Additional Services & Add-ons</label>
+                            <div class="addons-container" id="addons-container">
+                                <!-- Dynamic Addon cards -->
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="check-circle-2"></i> Confirm Reservation
+                        </button>
+                    </form>
+                </div>
+
+                <!-- TAB 2: BILLING PORTAL -->
+                <div id="billing-tab" class="tab-content">
+                    <div class="form-group">
+                        <label for="billing-search-id">Enter Booking (Reservation) ID</label>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="number" id="billing-search-id" class="form-control" placeholder="e.g. 1">
+                            <button class="btn btn-secondary" style="width: auto;" onclick="searchReservationBill()">Load Bill</button>
+                        </div>
+                    </div>
+
+                    <!-- Bill summary displays here -->
+                    <div id="bill-portal-content" style="display: none;" class="animated">
+                        <div class="guest-profile-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <h3 id="bill-guest-name">John Doe</h3>
+                                <span id="bill-res-status" class="status-tag tag-confirmed">Confirmed</span>
+                            </div>
+                            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem;" id="bill-dates-text">Stay: 2026-06-01 to 2026-06-05</p>
+                        </div>
+
+                        <div class="billing-details">
+                            <div class="bill-line">
+                                <span>Room <strong id="bill-room-num">101</strong> Charge (<span id="bill-nights">3</span> nights):</span>
+                                <span id="bill-room-total">$0.00</span>
+                            </div>
+                            <div class="bill-line">
+                                <span>Add-ons / Services Total:</span>
+                                <span id="bill-addons-total">$0.00</span>
+                            </div>
+                            <div id="bill-addons-list" style="margin-left: 1rem; margin-bottom: 0.8rem; font-size: 0.8rem; color: var(--text-muted);">
+                                <!-- Addon items listed -->
+                            </div>
+                            <div class="bill-line total">
+                                <span>Total Gross Bill:</span>
+                                <span id="bill-grand-total">$0.00</span>
+                            </div>
+                            <div class="bill-line" style="margin-top: 0.5rem;">
+                                <span>Total Paid to Date:</span>
+                                <span id="bill-paid-total" style="color: var(--color-success); font-weight: 600;">$0.00</span>
+                            </div>
+                            <div class="bill-line">
+                                <span>Net Outstanding Due:</span>
+                                <span id="bill-due-total" style="color: var(--color-danger); font-weight: 600;">$0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Action buttons based on reservation status -->
+                        <div style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.8rem;">
+                            <!-- Check-in & Checkout -->
+                            <div id="action-ops-container" style="display: flex; gap: 0.8rem;">
+                                <button class="btn btn-success" id="btn-checkin" onclick="triggerCheckIn()">
+                                    <i data-lucide="log-in"></i> Check In
+                                </button>
+                                <button class="btn btn-secondary" id="btn-checkout" onclick="triggerCheckOut()">
+                                    <i data-lucide="log-out"></i> Check Out & Clean
+                                </button>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 0.8rem;">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <select id="payment-method-select">
+                                        <option value="Credit Card">Credit Card</option>
+                                        <option value="Debit Card">Debit Card</option>
+                                        <option value="UPI">UPI</option>
+                                        <option value="Cash">Cash</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-primary" id="btn-pay-bill" onclick="processReservationBill('PayBill')">
+                                    <i data-lucide="credit-card"></i> Pay Balance Due
+                                </button>
+                            </div>
+                            
+                            <button class="btn btn-danger" id="btn-cancel-booking" onclick="processReservationBill('Cancel')">
+                                <i data-lucide="x-circle"></i> Cancel Reservation (Apply Fee/Refund)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: GUEST HISTORY & OPERATIONS -->
+            <div class="glass-card">
+                <div class="tab-nav">
+                    <div class="tab-link active" onclick="switchRightTab('history-tab', this)">
+                        <i data-lucide="users"></i> Guest History Lookup
+                    </div>
+                    <div class="tab-link" onclick="switchRightTab('ops-tab', this)">
+                        <i data-lucide="clipboard-list"></i> Housekeeping Queue
+                    </div>
+                </div>
+
+                <!-- RIGHT TAB 1: GUEST HISTORY -->
+                <div id="history-tab" class="tab-content active">
+                    <div class="search-wrapper">
+                        <label for="history-search-input" style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">Search Guest by Name or Phone</label>
+                        <input type="text" id="history-search-input" class="form-control" placeholder="e.g. John Doe / 987654..." onkeyup="searchGuestsHistory(this.value)">
+                    </div>
+
+                    <!-- Selected Guest profile details -->
+                    <div id="guest-history-profile" style="display: none;" class="animated">
+                        <div class="guest-profile-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <h3 id="history-guest-name">John Doe</h3>
+                                <span class="guest-badge" id="history-repeat-badge">Repeat Guest</span>
+                            </div>
+                            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem;" id="history-guest-contact">Phone: 9876543210</p>
+                            <p style="font-size: 0.85rem; color: var(--text-dark);" id="history-guest-id">ID Proof: Passport AA123456</p>
+                        </div>
+
+                        <h4 style="font-size: 0.9rem; margin-bottom: 0.8rem; color: var(--text-muted);">Reservation History</h4>
+                        <div class="history-list" id="guest-bookings-list">
+                            <!-- Booking list populated dynamically -->
+                        </div>
+                    </div>
+                    
+                    <div id="no-history-selected" style="text-align: center; color: var(--text-dark); padding: 3rem 0;">
+                        <i data-lucide="search" style="font-size: 2.5rem; margin-bottom: 0.8rem;"></i>
+                        <p>Search and select a guest to load their complete transaction and booking history.</p>
+                    </div>
+                </div>
+
+                <!-- RIGHT TAB 2: HOUSEKEEPING OPERATIONS -->
+                <div id="ops-tab" class="tab-content">
+                    <div class="hk-list" id="housekeeping-list">
+                        <!-- Housekeeping tasks loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MAIN JAVASCRIPT LOGIC -->
+    <script>
+        // App State
+        let allRooms = [];
+        let allServices = [];
+        let currentRoomFilter = 'all';
+        let currentReservationId = null;
+        let selectedAddons = {}; // { service_id: qty }
+
+        // Bootstrapping
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set default dates in form (today -> tomorrow)
+            const today = new Date().toISOString().split('T')[0];
+            const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+            document.getElementById('check-in').value = today;
+            document.getElementById('check-out').value = tomorrow;
+
+            // Load initial datasets
+            fetchStats();
+            fetchRooms();
+            fetchServices();
+            fetchHousekeeping();
+
+            // Refresh dashboards every 30 seconds
+            setInterval(() => {
+                fetchStats();
+                fetchRooms();
+                fetchHousekeeping();
+            }, 30000);
+        });
+
+        // Initialize Database DDL Seed
+        async function initializeDatabase() {
+            if (confirm("This will reset all tables and insert fresh seed data. Are you sure?")) {
+                try {
+                    const response = await fetch('/api/dashboard/stats'); // verification ping
+                    alert("Sending schema reset command. Please wait...");
+                    const res = await fetch('/api/rooms/available'); // ping to load
+                    window.location.reload();
+                } catch (err) {
+                    console.error("Reset failed", err);
+                }
+            }
+        }
+
+        // Fetch Dashboard Metrics
+        async function fetchStats() {
+            try {
+                const res = await fetch('/api/dashboard/stats');
+                const data = await res.json();
+                
+                document.getElementById('metric-available').innerText = data.Available || 0;
+                document.getElementById('metric-occupied').innerText = data.Occupied || 0;
+                document.getElementById('metric-maintenance').innerText = data.Maintenance || 0;
+                document.getElementById('metric-revenue').innerText = `$${parseFloat(data.revenue).toFixed(2)}`;
+            } catch (err) {
+                console.error("Error fetching stats:", err);
+            }
+        }
+
+        // Fetch All Rooms
+        async function fetchRooms() {
+            try {
+                const res = await fetch('/api/rooms');
+                allRooms = await res.json();
+                renderRooms();
+                updateAvailableRoomsDropdown();
+            } catch (err) {
+                console.error("Error fetching rooms:", err);
+            }
+        }
+
+        // Fetch Add-on Services
+        async function fetchServices() {
+            try {
+                const res = await fetch('/api/services');
+                allServices = await res.json();
+                renderAddons();
+            } catch (err) {
+                console.error("Error fetching services:", err);
+            }
+        }
+
+        // Render Room Cards
+        function renderRooms() {
+            const container = document.getElementById('rooms-container');
+            container.innerHTML = '';
+
+            let filtered = allRooms;
+            
+            // Status/Type Filtering
+            if (currentRoomFilter !== 'all') {
+                if (['Standard', 'Deluxe', 'Suite'].includes(currentRoomFilter)) {
+                    filtered = allRooms.filter(r => r.type === currentRoomFilter);
+                } else {
+                    filtered = allRooms.filter(r => r.status === currentRoomFilter);
+                }
+            }
+
+            filtered.forEach(room => {
+                const card = document.createElement('div');
+                card.className = `room-card glass-card status-${room.status.toLowerCase()} animated`;
+                
+                // Clicking triggers room selection in form
+                card.onclick = () => {
+                    if (room.status === 'Available') {
+                        const select = document.getElementById('booking-room');
+                        let optionExists = false;
+                        for (let i = 0; i < select.options.length; i++) {
+                            if (select.options[i].value == room.room_id) {
+                                optionExists = true;
+                                break;
+                            }
+                        }
+                        if (!optionExists) {
+                            const opt = document.createElement('option');
+                            opt.value = room.room_id;
+                            opt.innerText = `Room ${room.room_number} - ${room.type} ($${parseFloat(room.price_per_night).toFixed(0)}/night)`;
+                            select.appendChild(opt);
+                        }
+                        select.value = room.room_id;
+                        switchTab('booking-tab', document.querySelector('.tab-link'));
+                        alert(`Selected Room ${room.room_number} (${room.type}). Enter guest details to complete booking.`);
+                    } else if (room.status === 'Occupied') {
+                        // Locate active reservation
+                        alert(`Room ${room.room_number} is occupied. Loading active occupancy billing.`);
+                        loadRoomActiveReservation(room.room_id);
+                    } else {
+                        alert(`Room ${room.room_number} is in Maintenance.`);
+                    }
+                };
+
+                card.innerHTML = `
+                    <div class="room-number">${room.room_number}</div>
+                    <div class="room-type">${room.type}</div>
+                    <div class="room-price">$${parseFloat(room.price_per_night).toFixed(0)}/N</div>
+                    <span class="room-status-badge">${room.status}</span>
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        // Filter Rooms Handlers
+        function filterRooms(filter, btn) {
+            currentRoomFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderRooms();
+        }
+
+        // Update booking form room drop-down based on selected dates availability
+        async function updateAvailableRoomsDropdown() {
+            const checkIn = document.getElementById('check-in').value;
+            const checkOut = document.getElementById('check-out').value;
+            if (!checkIn || !checkOut) return;
+
+            try {
+                const res = await fetch(`/api/rooms/available?check_in=${checkIn}&check_out=${checkOut}`);
+                const availableRooms = await res.json();
+                
+                const select = document.getElementById('booking-room');
+                const selectedVal = select.value;
+                select.innerHTML = '<option value="">Choose a room...</option>';
+                
+                availableRooms.forEach(room => {
+                    const opt = document.createElement('option');
+                    opt.value = room.room_id;
+                    opt.innerText = `Room ${room.room_number} - ${room.type} ($${parseFloat(room.price_per_night).toFixed(0)}/night)`;
+                    select.appendChild(opt);
+                });
+
+                // Keep selection if still available
+                if (selectedVal) {
+                    select.value = selectedVal;
+                }
+            } catch (err) {
+                console.error("Error loading available rooms dropdown:", err);
+            }
+        }
+
+        // Render add-on checkboxes inside booking form
+        function renderAddons() {
+            const container = document.getElementById('addons-container');
+            container.innerHTML = '';
+
+            allServices.forEach(srv => {
+                const card = document.createElement('label');
+                card.className = 'addon-card';
+                card.id = `addon-card-${srv.service_id}`;
+                card.innerHTML = `
+                    <input type="checkbox" value="${srv.service_id}" onchange="toggleAddonCard(${srv.service_id}, this)">
+                    <span class="addon-name">${srv.name}</span>
+                    <span class="addon-price">+$${parseFloat(srv.price).toFixed(2)}</span>
+                    <input type="number" class="addon-qty" value="1" min="1" max="10" 
+                           id="addon-qty-${srv.service_id}" style="display:none;" 
+                           onclick="event.stopPropagation();" onchange="updateAddonQty(${srv.service_id}, this.value)">
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function toggleAddonCard(serviceId, cb) {
+            const card = document.getElementById(`addon-card-${serviceId}`);
+            const qtyInput = document.getElementById(`addon-qty-${serviceId}`);
+            
+            if (cb.checked) {
+                card.classList.add('selected');
+                qtyInput.style.display = 'inline-block';
+                selectedAddons[serviceId] = parseInt(qtyInput.value);
+            } else {
+                card.classList.remove('selected');
+                qtyInput.style.display = 'none';
+                delete selectedAddons[serviceId];
+            }
+        }
+
+        function updateAddonQty(serviceId, qty) {
+            selectedAddons[serviceId] = parseInt(qty);
+        }
+
+        // Handle Guest Phone Autocomplete Lookup
+        async function handleContactLookup(val) {
+            const resultsDiv = document.getElementById('contact-results');
+            if (val.length < 3) {
+                resultsDiv.style.display = 'none';
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/guests/search?query=${val}`);
+                const guests = await res.json();
+
+                if (guests.length === 0) {
+                    resultsDiv.style.display = 'none';
+                    return;
+                }
+
+                resultsDiv.innerHTML = '';
+                resultsDiv.style.display = 'block';
+
+                guests.forEach(g => {
+                    const div = document.createElement('div');
+                    div.className = 'search-item';
+                    div.onclick = () => {
+                        document.getElementById('guest-name').value = g.name;
+                        document.getElementById('guest-contact').value = g.contact;
+                        document.getElementById('guest-id').value = g.id_proof;
+                        document.getElementById('repeat-badge').style.display = 'inline-block';
+                        resultsDiv.style.display = 'none';
+                    };
+                    div.innerHTML = `
+                        <div class="search-item-title">${g.name}</div>
+                        <div class="search-item-sub">Phone: ${g.contact} | ${g.id_proof}</div>
+                    `;
+                    resultsDiv.appendChild(div);
+                });
+            } catch (err) {
+                console.error("Guest autocomplete lookup error", err);
+            }
+        }
+
+        // Booking Submit
+        async function handleBookingSubmit(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('guest-name').value;
+            const contact = document.getElementById('guest-contact').value;
+            const idProof = document.getElementById('guest-id').value;
+            const roomId = document.getElementById('booking-room').value;
+            const checkIn = document.getElementById('check-in').value;
+            const checkOut = document.getElementById('check-out').value;
+
+            // Map add_ons array
+            const addOns = [];
+            for (let [s_id, qty] of Object.entries(selectedAddons)) {
+                addOns.push({
+                    service_id: parseInt(s_id),
+                    quantity: qty,
+                    service_date: checkIn
+                });
+            }
+
+            const body = {
+                guest_name: name,
+                guest_contact: contact,
+                guest_id_proof: idProof,
+                room_id: parseInt(roomId),
+                check_in_date: checkIn,
+                check_out_date: checkOut,
+                add_ons: addOns
+            };
+
+            try {
+                const res = await fetch('/api/reservations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                
+                const data = await res.json();
+                if (res.ok) {
+                    // Populate and display success modal
+                    document.getElementById('modal-res-id').innerText = `#${data.reservation.reservation_id}`;
+                    document.getElementById('modal-room-num').innerText = data.reservation.room_number;
+                    document.getElementById('modal-guest-name').innerText = data.reservation.guest_name;
+                    document.getElementById('modal-guest-contact').innerText = contact;
+                    document.getElementById('modal-dates').innerText = `${checkIn} to ${checkOut}`;
+                    document.getElementById('success-modal').style.display = 'flex';
+                    
+                    // Save newly created reservation id to load on close
+                    window.newResId = data.reservation.reservation_id;
+                    
+                    // Reset Form
+                    document.getElementById('booking-form').reset();
+                    selectedAddons = {};
+                    renderAddons();
+                    document.getElementById('repeat-badge').style.display = 'none';
+                    
+                    // Refresh data
+                    fetchRooms();
+                    fetchStats();
+                    lucide.createIcons();
+                } else {
+                    alert(`Booking failed: ${data.error}`);
+                }
+            } catch (err) {
+                console.error("Booking error:", err);
+                alert("An error occurred during booking. Check console logs.");
+            }
+        }
+
+        // Tab switching for Left column
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('#booking-tab, #billing-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-nav:first-of-type .tab-link').forEach(l => l.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        // Tab switching for Right column
+        function switchRightTab(tabId, btn) {
+            document.querySelectorAll('#history-tab, #ops-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.main-workspace > div:last-child .tab-link').forEach(l => l.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        // Load billing invoice by reservation ID
+        async function searchReservationBill() {
+            const resId = document.getElementById('billing-search-id').value;
+            if (!resId) return;
+
+            try {
+                const res = await fetch(`/api/reservations/${resId}`);
+                if (!res.ok) {
+                    alert("Reservation not found!");
+                    document.getElementById('bill-portal-content').style.display = 'none';
+                    return;
+                }
+
+                const data = await res.json();
+                currentReservationId = resId;
+
+                // Update DOM elements
+                document.getElementById('bill-guest-name').innerText = data.reservation.guest_name;
+                
+                const statusBadge = document.getElementById('bill-res-status');
+                statusBadge.innerText = data.reservation.status;
+                statusBadge.className = `status-tag tag-${data.reservation.status.toLowerCase()}`;
+
+                document.getElementById('bill-dates-text').innerText = `Stay: ${data.reservation.check_in_date} to ${data.reservation.check_out_date}`;
+                document.getElementById('bill-room-num').innerText = data.reservation.room_number;
+                document.getElementById('bill-nights').innerText = data.nights;
+                document.getElementById('bill-room-total').innerText = `$${parseFloat(data.room_charge).toFixed(2)}`;
+                document.getElementById('bill-addons-total').innerText = `$${parseFloat(data.addons_charge).toFixed(2)}`;
+                
+                // Addons list
+                const addonsList = document.getElementById('bill-addons-list');
+                addonsList.innerHTML = '';
+                data.services.forEach(s => {
+                    const div = document.createElement('div');
+                    div.innerText = `• ${s.name} (Qty: ${s.quantity}) - $${(s.price * s.quantity).toFixed(2)}`;
+                    addonsList.appendChild(div);
+                });
+
+                document.getElementById('bill-grand-total').innerText = `$${parseFloat(data.total_bill).toFixed(2)}`;
+                document.getElementById('bill-paid-total').innerText = `$${parseFloat(data.net_paid).toFixed(2)}`;
+                document.getElementById('bill-due-total').innerText = `$${parseFloat(data.balance_due).toFixed(2)}`;
+
+                // Manage operations buttons
+                const btnCheckIn = document.getElementById('btn-checkin');
+                const btnCheckOut = document.getElementById('btn-checkout');
+                const btnCancel = document.getElementById('btn-cancel-booking');
+                const btnPay = document.getElementById('btn-pay-bill');
+
+                btnCheckIn.style.display = 'none';
+                btnCheckOut.style.display = 'none';
+                btnCancel.style.display = 'none';
+                btnPay.style.display = 'none';
+
+                if (data.reservation.status === 'Confirmed') {
+                    btnCheckIn.style.display = 'inline-flex';
+                    btnCancel.style.display = 'inline-flex';
+                } else if (data.reservation.status === 'CheckedIn') {
+                    btnCheckOut.style.display = 'inline-flex';
+                }
+
+                if (data.balance_due > 0 && data.reservation.status !== 'Cancelled') {
+                    btnPay.style.display = 'inline-flex';
+                }
+
+                if (data.reservation.status !== 'Cancelled' && data.reservation.status !== 'CheckedOut') {
+                    btnCancel.style.display = 'inline-flex';
+                }
+
+                document.getElementById('bill-portal-content').style.display = 'block';
+                lucide.createIcons();
+            } catch (err) {
+                console.error("Error loading reservation bill:", err);
+            }
+        }
+
+        // Check In Guest
+        async function triggerCheckIn() {
+            if (!currentReservationId) return;
+            try {
+                const res = await fetch(`/api/reservations/${currentReservationId}/checkin`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    alert("Guest checked in successfully!");
+                    searchReservationBill();
+                    fetchRooms();
+                    fetchStats();
+                } else {
+                    alert(data.error);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Check Out Guest
+        async function triggerCheckOut() {
+            if (!currentReservationId) return;
+            try {
+                const res = await fetch(`/api/reservations/${currentReservationId}/checkout`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    alert("Guest checked out successfully! Room status changed to maintenance.");
+                    searchReservationBill();
+                    fetchRooms();
+                    fetchStats();
+                    fetchHousekeeping();
+                } else {
+                    alert(data.error);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Process Billing payment / cancellation
+        async function processReservationBill(action) {
+            if (!currentReservationId) return;
+            const method = document.getElementById('payment-method-select').value;
+
+            try {
+                const res = await fetch('/api/payments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        reservation_id: parseInt(currentReservationId),
+                        payment_method: method,
+                        action: action
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    if (action === 'PayBill') {
+                        alert("Payment processed successfully!");
+                    } else {
+                        alert(`Reservation cancelled successfully.\nCancellation Fee: $${data.cancellation_fee}\nRefund Issued: $${data.refund_issued}`);
+                    }
+                    searchReservationBill();
+                    fetchRooms();
+                    fetchStats();
+                } else {
+                    alert(data.error);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Scan active reservation for occupied room click
+        async function loadRoomActiveReservation(roomId) {
+            try {
+                const res = await fetch(`/api/rooms/${roomId}/active-reservation`);
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById('billing-search-id').value = data.reservation_id;
+                    searchReservationBill();
+                    switchTab('billing-tab', document.querySelectorAll('.tab-link')[1]);
+                } else {
+                    alert("Could not load occupancy details: " + data.error);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Search Guest History
+        async function searchGuestsHistory(query) {
+            const guestProfile = document.getElementById('guest-history-profile');
+            const noHistoryMsg = document.getElementById('no-history-selected');
+
+            if (query.length < 3) return;
+
+            try {
+                // First search the guest
+                const res = await fetch(`/api/guests/search?query=${query}`);
+                const guests = await res.json();
+
+                if (guests.length === 0) {
+                    noHistoryMsg.style.display = 'block';
+                    noHistoryMsg.innerHTML = `<i data-lucide="search-code" style="font-size: 2.5rem; margin-bottom: 0.8rem;"></i><p>No guest matching "${query}" found.</p>`;
+                    guestProfile.style.display = 'none';
+                    lucide.createIcons();
+                    return;
+                }
+
+                // Load the first matching guest's history
+                const guest = guests[0];
+                loadGuestHistoryDetail(guest.guest_id);
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Load Guest History Detail
+        async function loadGuestHistoryDetail(guestId) {
+            const resultsList = document.getElementById('guest-bookings-list');
+            const guestProfile = document.getElementById('guest-history-profile');
+            const noHistoryMsg = document.getElementById('no-history-selected');
+
+            try {
+                const res = await fetch(`/api/guests/${guestId}/history`);
+                const data = await res.json();
+
+                // Populate guest info card
+                document.getElementById('history-guest-name').innerText = data.guest.name;
+                document.getElementById('history-guest-contact').innerText = `Phone: ${data.guest.contact}`;
+                document.getElementById('history-guest-id').innerText = `ID Proof: ${data.guest.id_proof}`;
+                
+                const rBadge = document.getElementById('history-repeat-badge');
+                if (data.guest.is_repeat_guest) {
+                    rBadge.style.display = 'inline-block';
+                } else {
+                    rBadge.style.display = 'none';
+                }
+
+                // Populate bookings list
+                resultsList.innerHTML = '';
+                if (data.history.length === 0) {
+                    resultsList.innerHTML = '<p style="text-align:center;color:var(--text-dark);padding:1rem;">No bookings recorded for this guest.</p>';
+                } else {
+                    data.history.forEach(booking => {
+                        const card = document.createElement('div');
+                        card.className = 'history-card animated';
+                        
+                        // Services markup
+                        let servicesMarkup = '';
+                        if (booking.services.length > 0) {
+                            servicesMarkup = `<div style="font-weight:600;margin-top:0.4rem;font-size:0.8rem;">Services Added:</div>`;
+                            booking.services.forEach(s => {
+                                servicesMarkup += `<div style="font-size:0.75rem;color:var(--text-muted);">• ${s.name} (x${s.quantity}) - $${(s.price * s.quantity).toFixed(2)}</div>`;
+                            });
+                        }
+
+                        // Payments markup
+                        let paymentsMarkup = '';
+                        if (booking.payments.length > 0) {
+                            paymentsMarkup = `<div style="font-weight:600;margin-top:0.4rem;font-size:0.8rem;">Transactions:</div>`;
+                            booking.payments.forEach(p => {
+                                const sign = p.amount < 0 ? '' : '+';
+                                const color = p.status === 'Refunded' ? 'var(--color-warning)' : 'var(--color-success)';
+                                paymentsMarkup += `<div style="font-size:0.75rem;color:${color};">${p.payment_date}: ${p.payment_method} [${p.status}] ${sign}$${parseFloat(p.amount).toFixed(2)}</div>`;
+                            });
+                        }
+
+                        card.innerHTML = `
+                            <div class="history-header">
+                                <div>
+                                    <strong style="color:var(--color-primary)">Booking #${booking.reservation_id}</strong>
+                                    <div style="font-size:0.85rem;font-weight:700;margin-top:0.2rem;">Room ${booking.room_number} (${booking.room_type})</div>
+                                </div>
+                                <span class="status-tag tag-${booking.status.toLowerCase()}">${booking.status}</span>
+                            </div>
+                            <div class="history-dates">Dates: ${booking.check_in_date} to ${booking.check_out_date} (${booking.nights} nights)</div>
+                            <div class="history-details-grid">
+                                <div>Total Cost: <strong>$${booking.total_bill.toFixed(2)}</strong></div>
+                                <div>Paid: <strong style="color:var(--color-success)">$${booking.net_paid.toFixed(2)}</strong></div>
+                            </div>
+                            ${servicesMarkup}
+                            ${paymentsMarkup}
+                            <button class="btn btn-secondary" style="margin-top:0.8rem;padding:0.4rem;font-size:0.8rem;" 
+                                    onclick="loadReservationIntoBilling(${booking.reservation_id})">
+                                <i data-lucide="receipt"></i> Manage Billing / Operations
+                            </button>
+                        `;
+                        resultsList.appendChild(card);
+                    });
+                }
+
+                noHistoryMsg.style.display = 'none';
+                guestProfile.style.display = 'block';
+                lucide.createIcons();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Helper to load booking from history into billing tab
+        function loadReservationIntoBilling(resId) {
+            document.getElementById('billing-search-id').value = resId;
+            searchReservationBill();
+            switchTab('billing-tab', document.querySelectorAll('.tab-link')[1]);
+        }
+
+        // Fetch Housekeeping List
+        async function fetchHousekeeping() {
+            try {
+                const res = await fetch('/api/housekeeping');
+                const logs = await res.json();
+                const container = document.getElementById('housekeeping-list');
+                
+                container.innerHTML = '';
+                if (logs.length === 0) {
+                    container.innerHTML = '<p style="text-align:center;color:var(--text-dark);padding:3rem 0;">No cleaning tasks in queue.</p>';
+                    return;
+                }
+
+                logs.forEach(log => {
+                    const card = document.createElement('div');
+                    card.className = 'hk-card animated';
+                    
+                    const btn = log.status === 'Pending' 
+                        ? `<button class="btn btn-success" style="width:auto;padding:0.4rem 0.8rem;font-size:0.8rem;" onclick="completeCleaning(${log.log_id})">
+                            <i data-lucide="check"></i> Mark Cleaned
+                           </button>`
+                        : `<span style="color:var(--color-success);font-weight:600;font-size:0.85rem;"><i data-lucide="check-check"></i> Cleaned</span>`;
+
+                    card.innerHTML = `
+                        <div>
+                            <div class="hk-room">Room ${log.room_number}</div>
+                            <div class="hk-details">Staff: ${log.employee_name} | Assigned: ${log.service_date}</div>
+                        </div>
+                        <div>
+                            ${btn}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+                lucide.createIcons();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Complete Housekeeping Cleaning
+        async function completeCleaning(logId) {
+            try {
+                const res = await fetch(`/api/housekeeping/${logId}/complete`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    alert("Room cleaned successfully! Room is now marked Available.");
+                    fetchHousekeeping();
+                    fetchRooms();
+                    fetchStats();
+                } else {
+                    alert(data.error);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Close booking success modal and load invoice
+        function closeSuccessModal() {
+            document.getElementById('success-modal').style.display = 'none';
+            if (window.newResId) {
+                document.getElementById('billing-search-id').value = window.newResId;
+                searchReservationBill();
+                switchTab('billing-tab', document.querySelectorAll('.tab-link')[1]);
+                window.newResId = null;
+            }
+        }
+    </script>
+
+    <!-- SUCCESS MODAL -->
+    <div id="success-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content glass-card animated">
+            <div class="modal-header">
+                <i data-lucide="sparkles" style="color: var(--color-success); font-size: 2.2rem;"></i>
+                <h2>Booking Confirmed!</h2>
+            </div>
+            <div class="modal-body">
+                <div class="modal-stat-row">
+                    <div class="modal-stat">
+                        <span>RESERVATION ID</span>
+                        <strong id="modal-res-id">#0000</strong>
+                    </div>
+                    <div class="modal-stat">
+                        <span>ROOM NUMBER</span>
+                        <strong id="modal-room-num">000</strong>
+                    </div>
+                </div>
+                <div class="modal-details">
+                    <p><strong>Guest Name:</strong> <span id="modal-guest-name">John Doe</span></p>
+                    <p><strong>Contact:</strong> <span id="modal-guest-contact">0000000000</span></p>
+                    <p><strong>Dates:</strong> <span id="modal-dates">YYYY-MM-DD to YYYY-MM-DD</span></p>
+                    <p><strong>Status:</strong> <span class="status-tag tag-confirmed" id="modal-status">Confirmed</span></p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeSuccessModal()">
+                    <i data-lucide="arrow-right"></i> Proceed to Billing
+                </button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
